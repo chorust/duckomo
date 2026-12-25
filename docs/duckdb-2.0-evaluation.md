@@ -4,9 +4,11 @@
 
 DuckDB 2.0.0 **已验证兼容，通过 v0.3.5-rc.1 预发布提供**。四版本 SQL、2.0 统一验证入口、官方 HTTPFS 48/48、ASan/UBSan 14/14 与系统分配器 TSan 已通过；四平台产物均通过匹配官方运行时校验并发布。参见 [发布流水线](https://github.com/chorust/duckomo/actions/runs/40178444705)、[Release](https://github.com/chorust/duckomo/releases/tag/v0.3.5-rc.1) 与[验证记录](../evidence/008/final/status.md)。这尚非稳定版发布；异步功能的性能目标与引擎兼容状态分别记录。
 
-远程合并在固定 O1280 的受控 HTTP/S3 测量中将请求从 11,591 降到 840。useful_bytes 排除预读、未选 chunk 和缓存复用，不再宣称等于 physical_bytes。
+远程合并在 O1280 的既有受控 HTTP/S3 测量中将请求从 11,591 降到 840；这些数字保留为诊断记录，不作为新构建的 SC-003/004/005 验收结论。useful_bytes 排除预读、未选 chunk 和缓存复用，不再宣称等于 physical_bytes。
 
-**异步没有稳定加速；原「额外快 20%」硬门禁已于 2026-11-05 放宽为 won’t meet（负责人决定）。** 默认 async 相对 merge-only 受控 O1280 全扫约 ~0%（HTTP +0.1%/+0.2%，S3 −1.4%/+0.2%），结果哈希一致。实验跨批窗口 `duckomo_async_prefetch_batches` 默认 1 关闭；显式 4 批在跨批 range 复用后请求对齐串行 840/997，不再出现早期 840→1523 爆炸，但仍达不到 20%，且 DuckDB 拉取模型下批间 I/O·decode 难重叠。详见 [performance gates](../evidence/008/performance-gates/report.md)（历史 [prefetch report](../evidence/008/prefetch/report.md) 保留）。SC-009 本地 pooled 中位数门禁已达标。旧 46.1% 提升声明已撤销。Spec 008 其余门禁未全部完成，不影响已验证的引擎兼容状态——**勿将 SC-006 放宽写成 ≥20% PASS**。
+2026-11-15 负责人将 SC-003/004/005 固定输入改为当前公开 `s3://openmeteo/data/ecmwf_ifs/static/HSURF.om`（[HTTPS](https://openmeteo.s3.us-west-2.amazonaws.com/data/ecmwf_ifs/static/HSURF.om)；2,482,560 bytes；SHA256 `2e8279f8bd12052ba5be5a0bcba2293dc4316097e434d6691f9e6711249e1fd3`）。完整身份与基线契约见 [Spec 008](../specs/008-duckdb2-async-io/spec.md#固定输入与基线2026-11-15-修订)；后续 T030/T031（SC-003/004/005）已于 2026-11-15 在 `48e7d183…` 构建上通过，T036 已于 2026-11-28 在 `b5cf3e1e…` 构建上按限定单切片规则通过（原 2026-11-15 重跑计划快照保留于 [retarget 报告](../specs/008-duckdb2-async-io/evidence/retarget-o1280-20261115T0834Z/report.md)）。历史对象的约 11,592 次 / 15.8s 及 11-13 旧构建诊断仅作历史记录，不作为最终门禁结论。
+
+**异步没有稳定加速；原「额外快 20%」硬门禁已于 2026-11-05 放宽为 won’t meet（负责人决定）。** 默认 async 相对 merge-only 受控 O1280 全扫约 ~0%（HTTP +0.1%/+0.2%，S3 −1.4%/+0.2%），结果哈希一致。实验跨批窗口 `duckomo_async_prefetch_batches` 默认 1 关闭；显式 4 批在跨批 range 复用后请求对齐串行 840/997，不再出现早期 840→1523 爆炸，但仍达不到 20%，且 DuckDB 拉取模型下批间 I/O·decode 难重叠。详见 [performance gates](../evidence/008/performance-gates/report.md)（历史 [prefetch report](../evidence/008/prefetch/report.md) 保留）。SC-009 已于 2026-12-19 按负责人决策 1B 校准至固定本地 O1280 `HSURF.om` 并在最终构建 `43d24ded…` 上 8/8 通过（−1.06% 至 +4.38%，≤ +5% 无回退；11-13 31 KB `dimensions_perf.om` 5/8 失败保留为历史记录）。旧 46.1% 提升声明已撤销。Spec 008 已于 2026-12-19 推进至 `implemented`（详见[收口报告](../specs/008-duckdb2-async-io/evidence/close-final-20261219/report.md)）——**勿将 SC-006 放宽写成 ≥20% PASS**。
 
 官方 [v2.0.0 release](https://github.com/duckdb/duckdb/releases/tag/v2.0.0) 与 tag 指向 `d54cbbe3df17e8e5ce68312f483b4155836112aa`。实验输入、官方 CLI/HTTPFS 解压后 SHA256 见 [独立矩阵](../test/data/engine-compatibility/version-matrix.json)。不替换现有稳定矩阵或 DuckDB 子模块。
 
@@ -63,7 +65,7 @@ runtimes.json 是至少两个 `{ "name": "v2.0.0", "duckdb": "...", "httpfs": ".
 
 ## 真实 OM 对象：1.5.6 对 2.0
 
-对象为固定的 `ecmwf_ifs_static_hsurf_reduced_gaussian_o1280`（O1280 地形，4,087,256 bytes，6,599,680 个值，SHA256 `ac6564551b14…`），同一对象分别以本地文件、loopback HTTP、loopback S3（审计代理 → SeaweedFS）读取。查询 `count(*), count(value), min(value), max(value), sum(value::DOUBLE::DECIMAL(20,6))` 消费全部值；2 版本 × 3 来源 × workers 1/4 × fresh-process/repeat × 3 轮 = 72 条观测，结果 SHA256 全部一致。下表为 3 轮中位数，完整数据见 [原始 JSON](../evidence/duckdb-2.0/real-benchmark.json)：
+对象为当时固定的 `ecmwf_ifs_static_hsurf_reduced_gaussian_o1280`（O1280 地形，4,087,256 bytes，6,599,680 个值，SHA256 `ac6564551b14…`），现仅作历史基线记录。该对象在公开 S3 上已不可得，ListVersions 仅 `VersionId=null`；按 2026-11-15 决定不再要求找回或支持，不是现行门禁输入，下表测量不改归到新的较小文件。原实验将同一历史对象分别以本地文件、loopback HTTP、loopback S3（审计代理 → SeaweedFS）读取。查询 `count(*), count(value), min(value), max(value), sum(value::DOUBLE::DECIMAL(20,6))` 消费全部值；2 版本 × 3 来源 × workers 1/4 × fresh-process/repeat × 3 轮 = 72 条观测，结果 SHA256 全部一致。下表为 3 轮中位数，完整数据见 [原始 JSON](../evidence/duckdb-2.0/real-benchmark.json)：
 
 | 来源 | workers | 阶段 | 1.5.6 s | 2.0.0 s | 2.0/1.5.6 | 峰值 RSS MiB（1.5.6 / 2.0） | 服务端请求 / 发送字节（两版相同） |
 |---|---:|---|---:|---:|---:|---|---|
@@ -114,4 +116,4 @@ OM → Parquet 可以作为独立实验，分开测 OM 输入、编码/写出、
 
 2.0 兼容性及四平台产物已验证，不再标记为 evaluation。稳定版发布仍待后续正式 tag；社区扩展登记仍为1.5.6，未随本预发布更改。
 
-Spec 008 尚未全部完成：SC-006 ≥20% 已 relaxed/won’t meet（~0% 实测上限，正确性已接受）；SC-009 已达标；完整跨批 I/O·decode 重叠流水线尚未完成；其余 SC/任务矩阵仍有开放项。这些是实验功能与性能限制，不撤销已验证的 2.0 引擎兼容性。详见[performance gates](../evidence/008/performance-gates/report.md)。
+Spec 008 已于 2026-12-19 推进至 `implemented`（Linux AArch64，v1.5.4–v1.5.6 与 v2.0.0；见[收口报告](../specs/008-duckdb2-async-io/evidence/close-final-20261219/report.md)）：SC-001–SC-005、SC-007、SC-008（18/18）与校准后的 O1280 本地 SC-009（8/8，−1.06% 至 +4.38%）均已通过，T036 按 2026-11-28 限定规则关闭。已知边界与限制保持显式记录：SC-006 ≥20% 维持 2026-11-05 relaxed / won’t meet（~0% 实测上限，T043 保持未勾选）；受控 loopback S3 服务身份为 `caller_supplied` 未独立验证（负责人已接受）。详见[历史 performance gates](../evidence/008/performance-gates/report.md)及[现行清单](../specs/008-duckdb2-async-io/checklists/success-criteria.md)。

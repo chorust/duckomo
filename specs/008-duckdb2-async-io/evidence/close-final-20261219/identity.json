@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-19",
+  "platform": "linux_arm64",
+  "source_commit": "bcdb8c0739c55217abd7d342f47004164644ec0d",
+  "extension_source_sha256": "43d24ded384e10506747c78a8b4ae7f947ff44dc7fab6168c76280422c2f6956",
+  "code_changes": "Retained 2026-11-14 cancel-fix (shared ownership for async tasks/lanes); removed diagnostic range_trace instrumentation (src/include/duckomo/range_trace.hpp, src/om/range_trace.cpp and call-site hooks).",
+  "builds": {
+    "v1.5.4": {
+      "build_id": "7bd151b3529d85f657216a3ac8c1c540548034219fde35a322e806d65a8d7a9e",
+      "duckomo_sha256": "b66ebc91e15b5d57c70289c20271804bc7c186da9af56df347f3fb3bad697704"
+    },
+    "v1.5.6": {
+      "build_id": "d9241f0f1d00a78fd54525652881a88e989c5e5e9dd056e81435dc7a1ff83a4c",
+      "duckomo_sha256": "ccc7084ab50951c0bbb1b7b5bca880eaa511c2b0a51f49d51c3d2d829389060f"
+    },
+    "v2.0.0": {
+      "build_id": "808d2c7b8d308ee723b3484e49647501303069bceacaa7845dab7b8c17fc97eb",
+      "duckomo_sha256": "70b3e21c549a4a4cb4c9780568b55f57b2fc6e7504a58f1277fca709cc268c8f",
+      "duckdb_sha256": "c762dc141e6a249a9e1d5cbf19e3b24fe5f39e4a1b09ba35220f389b33f4e5fb",
+      "unittest_sha256": "73a0ab8b78e28b2a00aa3298cdc899d2d1e521a2ef1a443902ef937303451392"
+    }
+  },
+  "t047_v20_validate": {
+    "status": "pass",
+    "cases": 52,
+    "reported_version": "v2.0.0 (Cyanoptera) d54cbbe3df",
+    "extension_sha256": "70b3e21c549a4a4cb4c9780568b55f57b2fc6e7504a58f1277fca709cc268c8f"
+  },
+  "t042_summary": {
+    "status": "pass",
+    "total_runs": 96,
+    "all_result_hashes_match": true,
+    "sc007": {
+      "status": "pass",
+      "full_scan_pairs": 12,
+      "rss_ratio_min": 0.9671,
+      "rss_ratio_max": 1.0438,
+      "limit": 1.5
+    },
+    "sc008": {
+      "status": "pass",
+      "passed_cases": 18,
+      "total_cases": 18,
+      "max_cancel_to_terminal_ms": 7
+    }
+  },
+  "s3_service_identity_note": "Controlled loopback SeaweedFS service identity remains caller_supplied / not independently verified (accepted by owner on 2026-12-19)."
+}

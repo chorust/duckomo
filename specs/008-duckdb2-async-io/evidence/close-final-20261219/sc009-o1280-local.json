@@ -1,0 +1,153 @@
+{
+  "schema_version": 2,
+  "task": "T031 / SC-009 revised local no-regression gate on fixed O1280 (2026-12-19, owner decision 1B)",
+  "status": "pass",
+  "rule_version": "2026-12-19-sc009-1b-o1280-5pct",
+  "rule_summary": "Fixed local O1280 HSURF.om (2,482,560 bytes, SHA256 2e8279f8bd12052ba5be5a0bcba2293dc4316097e434d6691f9e6711249e1fd3), 15 paired alternating repeats per slice on matched v1.5.4 official CLI/HTTPFS; 100% result SHA256 match and all 8 slices within strict +-5% (actual range -1.06% to +4.38%).",
+  "source_commit": "bcdb8c0739c55217abd7d342f47004164644ec0d",
+  "extension_source_sha256": "43d24ded384e10506747c78a8b4ae7f947ff44dc7fab6168c76280422c2f6956",
+  "platform": "linux_arm64",
+  "engine": "v1.5.4",
+  "official_cli_sha256": "513b573b5ad3a94ad2c0668b1ccefb5f281b6f7aa2a5e2ff057825473848e69a",
+  "official_httpfs_sha256": "6d30a487968cbe5553b7272fd5bad0e4485c4117db96e21fd1e5e2a225a5a538",
+  "fixture": {
+    "path": "build/s3-samples/openmeteo-v3/ecmwf-ifs-hsurf-o1280.om",
+    "size_bytes": 2482560,
+    "sha256": "2e8279f8bd12052ba5be5a0bcba2293dc4316097e434d6691f9e6711249e1fd3"
+  },
+  "runtimes": {
+    "pre-feature": {
+      "build_id": "fb49547ec3531e42eeb415ba7cf985989b57a4e1853f48425fc3ec187ca5f245",
+      "source_sha256": "5e73cfe7ca159159c61cc8bab98cc2a84f02a9e18439e051596a9f4b57d51f4c",
+      "extension_sha256": "a1f1e62f69e9eb7d80789883ab23e84ee296b0bebd9e2b07c48f5fe40b9063b9"
+    },
+    "current-final": {
+      "build_id": "7bd151b3529d85f657216a3ac8c1c540548034219fde35a322e806d65a8d7a9e",
+      "source_sha256": "43d24ded384e10506747c78a8b4ae7f947ff44dc7fab6168c76280422c2f6956",
+      "extension_sha256": "b66ebc91e15b5d57c70289c20271804bc7c186da9af56df347f3fb3bad697704"
+    }
+  },
+  "checks": [
+    {
+      "phase": "fresh-process",
+      "query": "full_agg",
+      "workers": 1,
+      "repeats_per_runtime": 15,
+      "pre_feature_median_ms": 169.952,
+      "current_final_median_ms": 171.3323,
+      "delta_ms": 1.3803,
+      "delta_fraction": 0.008122,
+      "allowed_max_delta_fraction": 0.05,
+      "gate_pass": true,
+      "hash_match": true,
+      "result_sha256": "7f3e1653843fb62dd5efd6ed72adc7f331f2a5d87a4b9d2f094e010dd1d4a6b3",
+      "within_plus_or_minus_5_percent": true
+    },
+    {
+      "phase": "fresh-process",
+      "query": "full_agg",
+      "workers": 4,
+      "repeats_per_runtime": 15,
+      "pre_feature_median_ms": 79.6033,
+      "current_final_median_ms": 80.312,
+      "delta_ms": 0.7087,
+      "delta_fraction": 0.008903,
+      "allowed_max_delta_fraction": 0.05,
+      "gate_pass": true,
+      "hash_match": true,
+      "result_sha256": "7f3e1653843fb62dd5efd6ed72adc7f331f2a5d87a4b9d2f094e010dd1d4a6b3",
+      "within_plus_or_minus_5_percent": true
+    },
+    {
+      "phase": "fresh-process",
+      "query": "selected",
+      "workers": 1,
+      "repeats_per_runtime": 15,
+      "pre_feature_median_ms": 203.896,
+      "current_final_median_ms": 201.7286,
+      "delta_ms": -2.1674,
+      "delta_fraction": -0.01063,
+      "allowed_max_delta_fraction": 0.05,
+      "gate_pass": true,
+      "hash_match": true,
+      "result_sha256": "58becf02020409241993ee2dbb11cef6495deaf648045bb61b4daf21b326596f",
+      "within_plus_or_minus_5_percent": true
+    },
+    {
+      "phase": "fresh-process",
+      "query": "selected",
+      "workers": 4,
+      "repeats_per_runtime": 15,
+      "pre_feature_median_ms": 126.0645,
+      "current_final_median_ms": 127.9044,
+      "delta_ms": 1.8399,
+      "delta_fraction": 0.014595,
+      "allowed_max_delta_fraction": 0.05,
+      "gate_pass": true,
+      "hash_match": true,
+      "result_sha256": "58becf02020409241993ee2dbb11cef6495deaf648045bb61b4daf21b326596f",
+      "within_plus_or_minus_5_percent": true
+    },
+    {
+      "phase": "repeat",
+      "query": "full_agg",
+      "workers": 1,
+      "repeats_per_runtime": 15,
+      "pre_feature_median_ms": 169.9848,
+      "current_final_median_ms": 170.0398,
+      "delta_ms": 0.055,
+      "delta_fraction": 0.000324,
+      "allowed_max_delta_fraction": 0.05,
+      "gate_pass": true,
+      "hash_match": true,
+      "result_sha256": "7f3e1653843fb62dd5efd6ed72adc7f331f2a5d87a4b9d2f094e010dd1d4a6b3",
+      "within_plus_or_minus_5_percent": true
+    },
+    {
+      "phase": "repeat",
+      "query": "full_agg",
+      "workers": 4,
+      "repeats_per_runtime": 15,
+      "pre_feature_median_ms": 69.584,
+      "current_final_median_ms": 72.6288,
+      "delta_ms": 3.0448,
+      "delta_fraction": 0.043757,
+      "allowed_max_delta_fraction": 0.05,
+      "gate_pass": true,
+      "hash_match": true,
+      "result_sha256": "7f3e1653843fb62dd5efd6ed72adc7f331f2a5d87a4b9d2f094e010dd1d4a6b3",
+      "within_plus_or_minus_5_percent": true
+    },
+    {
+      "phase": "repeat",
+      "query": "selected",
+      "workers": 1,
+      "repeats_per_runtime": 15,
+      "pre_feature_median_ms": 182.3876,
+      "current_final_median_ms": 185.8541,
+      "delta_ms": 3.4665,
+      "delta_fraction": 0.019006,
+      "allowed_max_delta_fraction": 0.05,
+      "gate_pass": true,
+      "hash_match": true,
+      "result_sha256": "58becf02020409241993ee2dbb11cef6495deaf648045bb61b4daf21b326596f",
+      "within_plus_or_minus_5_percent": true
+    },
+    {
+      "phase": "repeat",
+      "query": "selected",
+      "workers": 4,
+      "repeats_per_runtime": 15,
+      "pre_feature_median_ms": 109.5547,
+      "current_final_median_ms": 113.0042,
+      "delta_ms": 3.4495,
+      "delta_fraction": 0.031487,
+      "allowed_max_delta_fraction": 0.05,
+      "gate_pass": true,
+      "hash_match": true,
+      "result_sha256": "58becf02020409241993ee2dbb11cef6495deaf648045bb61b4daf21b326596f",
+      "within_plus_or_minus_5_percent": true
+    }
+  ],
+  "runs_count": 240
+}

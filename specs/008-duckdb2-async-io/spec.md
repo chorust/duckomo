@@ -13,7 +13,7 @@
 2026-10-23 的实验评估（[docs/duckdb-2.0-evaluation.md](../../docs/duckdb-2.0-evaluation.md)）表明：
 
 - DuckOMO 已能在 DuckDB 2.0 上本地编译并通过 SQL、受控远程（48 项）与取消/隔离检查，但改动未提交，没有 2.0 发布产物，CI 和支持矩阵只覆盖 1.5.4–1.5.6。
-- 在固定真实对象（ECMWF O1280 地形，4,087,256 字节）上，升级到 2.0 对远程读取**没有提速**：两版本请求数与字节完全相同。
+- 在当时的固定真实对象（ECMWF O1280 地形，4,087,256 字节；现为历史对象）上，升级到 2.0 对远程读取**没有提速**：两版本请求数与字节完全相同。
 - 远程耗时由请求数量主导：读完该对象需约 11,592 次范围请求（平均约 356 字节/次）。单 worker 下 loopback HTTP 约 6.4 秒、S3 约 15.8 秒，本地仅 0.17 秒。
 
 本特性把实验性兼容变为正式支持，并通过"减少请求次数"和"让请求并发在途"两条路径改善远程读取。
@@ -116,6 +116,20 @@
 - **FR-017**: MUST 提供可复跑的版本/模式对比基准，覆盖全扫、局部选择、坐标-only、polygon、nearest，至少包含本地、受控 HTTP、受控 S3，并记录耗时分布、请求数、传输字节、内存峰值与结果校验。
 - **FR-018**: MUST 至少在一个真实云对象存储端点上记录首读与重复读结果；不得用 loopback 数据推断云端收益。
 
+### T036 同步路径验收契约（2026-11-16 修订）
+
+负责人授权后，T036 采用以下固定分层判据。**2026-11-28 单切片修订**仅将 v1.5.6 / HTTP / full / 4-worker 的字节中位数容差改为 |差| ≤ 16，请求数仍为零容差；第 1 条共同硬条件及第 3–6 条四个等价层切片算法不变。此次只修订 specify/plan/tasks 契约并编写不执行的重评计划，不改变任务勾选，也不改变 SC-003–SC-009 的阈值和状态。最新依据与计划见 [HTTP16 限定修订报告](evidence/t036-http16-relax-20261128T133412Z/report.md)；2026-11-16 修订时的依据、历史差值与待补证据快照见 [原修订报告](evidence/t036-contract-20261116T0308Z/report.md)。
+
+1. **对照资格与共同硬条件**：每个 T036 切片必须与**同运行时版本、同传输/受控端点、同对象、同查询 SQL/排序、同 worker 数、同 executor 配置、同内存配置、同默认 merge 参数**的 T031 merge-on/async-off 参考比较。每对使用相同源码快照、对应版本的相同扩展/CLI/HTTPFS 身份；记录 SHA256、build_id 和 `current_setting` 实测值。当前固定对象为“固定输入与基线”所列 2,482,560-byte O1280；merge=true、gap=4096、max_request=65536、prefetch_batches=1，双方显式 async-off 且 `async_applied=false`。各切片保留三轮，逐轮成功且结果哈希与同查询参考一致；每轮应用请求数等于服务端成功 Range GET 数，应用 physical bytes 等于服务端成功 GET body bytes，全部 Range 为 206 且 body 长度等于请求长度，无失败或未完成请求；HEAD 单列且不计入 Range GET。缺少合格参考或必要观测时保持 OPEN，不得以跨版本零差补足。
+2. **精确层（2026-11-28 单切片字节修订）**：32 个原切片中，除第 3 条列明的四个等价层切片，其余 28 个仍属精确层，不得把本条限定切片改入等价层。精确层的全部切片（包含全部 1-worker）都要求三轮**服务端成功 Range GET 请求数与应用 requests 的中位数**分别与同版本合格 T031 参考精确相等，差为 0。其中仅 **v1.5.6 / HTTP / full / 4-worker** 在双方三轮全部满足第 1 条硬条件后，允许**应用 physical bytes 与服务端成功 GET body bytes 的三轮中位数**分别满足 `|median(T036) − median(T031)| ≤ 16 bytes`。字节中位数差非零时，必须对所有取得各自字节中位数的目标轮与参考轮作完整交叉比较：服务端 Range 按完整起止 tuple 及重复次数构成多重集，抵消相同项后每侧恰余一个请求，形成一对一请求替换，请求数净差为 0，剩余 body 长度净差精确等于所报告的字节中位数差；不得挑选有利轮次，不得用失败/未完成请求、非 206、body 长度不符或应用/服务端计数不一致解释差值。**其余 27 个精确层切片**的服务端请求数、成功 GET body bytes 及应用 requests/physical bytes 的三轮中位数仍全部精确相等，容差为零；不得将 ±16 或任何字节容差扩散到它们。三轮各自仍须满足第 1 条。精确层判断不强制新增 client range trace，已有逐 Range 对照的相同项继续按多重集精确保留。旧报告的“28 个精确通过”是旧参考关系下的历史结果，不直接成为 2026-11-16 同运行时契约的结论。
+3. **4-worker full 等价层（限定范围）**：仅适用于 v1.5.4/S3、v1.5.5/S3、v1.5.6/S3、v2.0.0/HTTP 的 full × 4-worker 四个切片。双方三轮必须显式设置默认关闭的 `DUCKOMO_RANGE_TRACE_OUTPUT`，每次使用新的输出文件；保存完整 client 起止事件、selection/index/data 计划事件及独立服务端逐请求审计。按预先固定的 repeat 0/1/2 一一配对，三对全部满足第 4–6 条才满足此层；不得挑选三轮中的最佳配对。该层的中位数差只作报告，不再承担判定，也不设置请求/字节容差；四个切片之外不得自动套用此层。
+4. **完整性与逻辑键**：每个 client Range 按本次 `range_id` 唯一配对 start/complete，scope、offset/length、成功状态及 response bytes 均一致，index/data 物理读须唯一连接本次 `plan_id/decision_id` 的 miss/read 计划。`selection_planned` 提供 variable/purpose/selection；这些字段通过本次 plan_id 关联，不把 plan_id 当成跨运行身份。逻辑键 `L` 包含对象身份、variable/purpose、task_kind、task_id、window_id、selection 的 read_offset/read_count/cube_offset/cube_dimensions、事件类别和 block_index。data 键再包含 requested_length 及排序后的完整 decoder_ranges 多重集（每项 offset/length/chunk_begin/chunk_end）；index 键再包含 index offset/length。双方所有 index/data 决策（包括 hit）按 L 的次数必须相等。worker_id、plan_id、decision_id、事件 ID 和时间顺序只用于运行内关联，允许跨运行不同。metadata/coordinate Range 多重集按 phase、metadata_stage、variable_path、task_kind、offset/length 精确相等，不能使用 cache-hit 豁免。
+5. **双向 cache-hit 等价**：在每个 L 下先按物理 `(offset,length)` 的次数抵消完全相同的请求。每个剩余 T036 物理读必须一一匹配一个 T031 同 L 的 cache-hit 决策；每个剩余 T031 物理读必须一一匹配一个 T036 同 L 的 cache-hit 决策。每个见证事件只能使用一次，剩余物理读未解释数必须为零。data 只接受 `data_cache_hit`、cache_hit=true、cache_source=worker_data_cache，且 hit 的缓存区间完整覆盖该 L 的 decoder range；物理读必须 cache_hit=false、merged=false、仅一个 decoder range，read_offset 等于该 decoder offset，requested_length 等于该 decoder length，read_ahead_bytes=4096，read_length=requested_length+4096，并与实际 Range 相同。index 只接受同 L 的 `index_cache_miss` 对 `index_cache_hit`，后者 cache_hit=true，offset/length 与 block_index 完全相同。planned_cache、pending reuse、merge、不同 task/window、仅区间重叠或同长度均不能作为等价见证；超出这些类型的残差使该对不满足门禁。
+6. **重复项与守恒**：不得把 Range 去重为集合。运行内 client/service 以隔离 run_id 下 `(offset,length)` 多重集精确核对；组内每条 service 响应均须为 206 且 body 字节对齐。重复 tuple 仅标记整组关联歧义，保留全部 client scope 和服务端 ID，不要求把某个 service request ID 唯一指派给 worker。跨运行抵消必须在 L 内保留次数；同键多个 client 事件按 client_start_order/range_id 固定排序，hit 见证按 event_id 固定排序，按序消耗。抵消不唯一但同 L/tuple 的事件判据相同；不得借任意服务端 ID 归属选择见证。每对的请求数差与发送字节差必须分别**精确等于**双向剩余物理读的次数净差与长度净和；按 phase 也须守恒，不能用一个方向的新增抵扣另一方向的未解释请求。
+7. **结论边界**：缺失等价层所需 trace/scope/计划字段、唯一运行内关联或同版本参考时保持 OPEN 并列证据缺口；硬条件错误、超出第 2 条固定中位数判据或缺失其一对一 Range 替换解释、等价层未覆盖残差或守恒失败均记录不满足门禁。不得以结果哈希正确覆盖这些错误。所有切片按各自固定层满足后，仍须在另行授权的重评会话中审阅证据才可考虑勾选 T036；本修订不勾选 T031/T036/T042/T043/T047，也不声明 Spec 008 完成。
+
+**修订时的事实边界（2026-11-28）**：在源码身份 `b5cf3e1e9a373aec41e37146557f30ef628dc77d9c947f448c3979f2c159dc9a` 上，[既有精确层报告](evidence/t036-exact-20261128T122510Z/report.md) 按 2026-11-16 零容差契约的结论仍是 **27 PASS / 1 FAIL**；唯一 FAIL 是 v1.5.6/HTTP/full/4-worker，请求中位数差 0、字节中位数差 −16。本会话未按新规则重评，不能将该 FAIL 改写为已通过。[既有离线诊断](evidence/t036-http16-diag-20261128T130531Z/report.md) 记录四种字节中位数轮交叉比较均为 T036 独有 `bytes=2287595-2291704`（4,110 B）对 T031 独有 `bytes=2287348-2291473`（4,126 B），其余 996 个 Range 一致；这些事实足够支撑后续仅对该切片的离线规则应用，不要求先重采或开启 trace。四个等价层切片已经 PASS，其余 27 个精确层切片已经 PASS，本修订均不重判。2026-11-15 历史零容差 OPEN（v1.5.4/v1.5.5 S3 +1/+4,101、v1.5.6 S3 +1/+4,117、v2.0.0 HTTP +0/+16）原样保留；旧 `rerun-o1280` 源码 `48e7d183…` 不与当前/trace 源码 `b5cf3e1e…` 拼入同一最终验收。T031 仍因 SC-009 未重跑且既有 5/8 超 ±5% 失败而未勾选，T036/T042/T043/T047 仍未勾选；SC-008 的 11-13 未勾选行与后续 follow-up PASS 分段保留，Spec 008 未完成。
+
 ### Key Entities
 
 - **引擎目标（Engine Target）**：一个受支持的 DuckDB 版本与平台组合，关联其官方运行时、官方依赖扩展、构建身份与验证结果。
@@ -126,17 +140,30 @@
 
 ## Success Criteria *(mandatory)*
 
+### 固定输入与基线（2026-11-15 修订）
+
+负责人决定将 SC-003/SC-004/SC-005 的固定输入改为当前公开 Open-Meteo O1280；身份来自 2026-11-14 22:32 Asia/Shanghai 的现场核对：
+
+- S3：`s3://openmeteo/data/ecmwf_ifs/static/HSURF.om`
+- URL：`https://openmeteo.s3.us-west-2.amazonaws.com/data/ecmwf_ifs/static/HSURF.om`
+- 大小：**2,482,560 bytes**；SHA256：`2e8279f8bd12052ba5be5a0bcba2293dc4316097e434d6691f9e6711249e1fd3`
+- MD5 / ETag：`91286afefb256fd70a8e34b18fd4ddf7`；Last-Modified：`2025-10-21T09:36:01Z`（2025-10-21 17:36 Asia/Shanghai）。`meta.json` 仍标注 `Reduced Gaussian Grid O1280 (ECMWF)`，但此文件不是历史固定件。
+
+受控 HTTP/S3 必须提供上述 SHA256 的同内容副本，使用前重新核对对象身份。相对门槛的基线必须用**当前工作树（含 2026-11-14 cancel-fix）重新构建的产物**，在新对象上以 merge-off、async-off 重新建立；merge-on 对照也关闭 async，保持相同引擎、查询、worker、端点与计时口径，逐切片比较。记录扩展 SHA256、对象 SHA256、服务端请求数与发送字节、受控 S3 单 worker 全扫耗时分布及中位数；应用层 physical bytes 不能代替服务端发送字节。
+
+历史固定件 `ecmwf_ifs_static_hsurf_reduced_gaussian_o1280`（4,087,256 bytes，SHA256 前缀 `ac6564551b14`，历史记录 6,599,680 个值）及其约 11,592 次请求 / 约 15.8 秒基线保留为历史说明，**不再作为现行门禁输入或新对象基线**。公开桶 ListVersions 仅 `VersionId=null`，无旧版本可回退；按负责人决定，不再要求找回或支持此历史固定件。2026-11-13 close-gates 在较小对象上的数字只作诊断参考：当时契约要求历史件，且构建早于 cancel-fix，不能追认 SC-003/004/005 通过。修订说明与待执行计划见 [retarget report](evidence/retarget-o1280-20261115T0834Z/report.md)。
+
 ### Measurable Outcomes
 
 - **SC-001**: 一次标签发布同时产出 4 个引擎版本（1.5.4、1.5.5、1.5.6、2.0.0）的扩展产物，每个产物 100% 通过其匹配运行时校验。
 - **SC-002**: 2.0 产物通过与 1.5.6 相同的全部回归与远程验收项（当前为 21 个 SQL 用例、48 项远程检查、native 取消/隔离、内存/线程检查），失败数为 0。
-- **SC-003**: 对固定真实对象（O1280，4 MB）全扫，开启合并后远程请求数比当前基线（约 11,592 次）至少减少 90%，且服务端发送字节不超过基线的 110%。
-- **SC-004**: 对局部选择查询，开启合并后发送字节不超过当前基线的 125%，并且仍明显少于全扫。
-- **SC-005**: 对固定真实对象，在受控 S3 上单 worker 全扫耗时比当前基线（约 15.8 秒）至少缩短 70%。
+- **SC-003**: 对上述新身份 O1280 全扫，开启合并后远程请求数比同一新对象上重新测得的 merge-off 基线至少减少 90%，且服务端发送字节不超过该基线的 110%；受控 HTTP/S3、1/4 workers 分别比较，结果一致。
+- **SC-004**: 对同一新身份 O1280 的显式局部空间选择查询，开启合并后服务端发送字节不超过该查询重新测得的 merge-off 基线的 125%，并且仍明显少于同配置全扫；受控 HTTP/S3、1/4 workers 分别比较，结果一致。
+- **SC-005**: 对同一新身份 O1280，在受控 S3 上单 worker 全扫耗时中位数比同配置重新测得的 merge-off 基线至少缩短 70%；两模式采用同一计时口径。历史约 15.8 秒及其推导的 4.75 秒绝对值不用于此次判定。
 - **SC-006**（**relaxed / won’t meet ≥20%**，2026-11-05 负责人放宽）：在 DuckDB 2.0 上，开启异步后同一远程查询**结果与仅开启合并时完全一致**；原「进一步缩短至少 20%」吞吐硬门禁经实测 **won’t meet**，本里程碑不再以 ≥20% 作为收口条件。受控 O1280 全扫默认 async 相对 merge-only 实测约 ~0%（HTTP +0.1%/+0.2%，S3 −1.4%/+0.2%，1/4 workers）；跨批 range 复用已消除请求爆炸并对齐串行 840/997；DuckDB 拉取执行模型下批间 I/O·decode 难重叠，全量顺序扫描 peak in-flight 仍为 1。证据：`evidence/008/performance-gates/report.md`。若上游日后提供真正跨批重叠能力，可另开硬门禁，不追溯伪造本轮 ≥20%。
 - **SC-007**: 在规定的内存上限下（如 256 MB）运行远程全扫，开启异步不导致内存溢出，进程峰值内存不超过关闭异步时的 1.5 倍。
 - **SC-008**: 取消测试中，100% 的查询在取消后 1 秒内结束，结束后无在途请求、无内存账本残留。
-- **SC-009**: 本地文件读取耗时与结果相对当前版本无回退（中位数差异不超过 5%）。
+- **SC-009**（2026-12-19 负责人修订，决策 1B）：固定真实本地对象 `HSURF.om`（O1280，2,482,560 bytes，SHA256 `2e8279f8bd12052ba5be5a0bcba2293dc4316097e434d6691f9e6711249e1fd3`）上，同官方运行时（v1.5.4 CLI/HTTPFS）对 pre-feature 与最终扩展成对交错运行（full_agg/selected × 1/4 workers × fresh-process/repeat），100% 结果 SHA256 一致且中位数相对基线无回退（变化 ≤ +5%，实测 8/8 切片均在 −1.06% 至 +4.38%）。历史 31 KB `dimensions_perf.om` 的 2026-11-13 5/8 失败保留为历史诊断记录，不再作为最终延迟门禁输入。
 
 ## Assumptions
 

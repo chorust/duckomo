@@ -2528,8 +2528,8 @@ struct ReadOmLocalState final : LocalTableFunctionState {
 
 	~ReadOmLocalState() override {
 #if DUCKOMO_DUCKDB_API_GENERATION >= 2
-		if (pending_async.active && pending_async.inflight_account) {
-			pending_async.inflight_account->Set(0);
+		if (pending_async.active) {
+			pending_async.ReleaseInflightIfComplete();
 			pending_async.active = false;
 		}
 #endif
@@ -2551,6 +2551,14 @@ struct ReadOmLocalState final : LocalTableFunctionState {
 		idx_t emitted = 0;
 		std::shared_ptr<RemoteAsyncState> shared_exception;
 		std::shared_ptr<ScanMemoryAccount> inflight_account;
+
+		void ReleaseInflightIfComplete() noexcept {
+			if (shared_exception) {
+				shared_exception->ReleaseInflightIfComplete();
+			} else if (inflight_account) {
+				try { inflight_account->Set(0); } catch (...) {}
+			}
+		}
 	};
 	PendingAsyncScan pending_async;
 #endif
@@ -3470,7 +3478,7 @@ void ScanReadOmImpl(ClientContext &context, ReadOmGlobalState &state, ReadOmLoca
 #if DUCKOMO_DUCKDB_API_GENERATION >= 2
 		if (local.pending_async.active) {
 			local.pending_async.active = false;
-			if (local.pending_async.inflight_account) local.pending_async.inflight_account->Set(0);
+			local.pending_async.ReleaseInflightIfComplete();
 		}
 #endif
 		throw InterruptException();
@@ -3592,13 +3600,13 @@ void ScanReadOmImpl(ClientContext &context, ReadOmGlobalState &state, ReadOmLoca
 	if (local.pending_async.active) {
 		if (state.stop_requested.load() || context.IsInterrupted()) {
 			local.pending_async.active = false;
-			if (local.pending_async.inflight_account) local.pending_async.inflight_account->Set(0);
+			local.pending_async.ReleaseInflightIfComplete();
 			throw InterruptException();
 		}
 		if (local.pending_async.shared_exception && local.pending_async.shared_exception->exception) {
 			auto exc = local.pending_async.shared_exception->exception;
 			local.pending_async.active = false;
-			if (local.pending_async.inflight_account) local.pending_async.inflight_account->Set(0);
+			local.pending_async.ReleaseInflightIfComplete();
 			std::rethrow_exception(exc);
 		}
 		if (local.pending_async.inflight_account) {
@@ -3813,9 +3821,11 @@ void ScanReadOmImpl(ClientContext &context, ReadOmGlobalState &state, ReadOmLoca
 			for (auto &block : item.plan.blocks) {
 				for (auto &range : block.data_ranges) {
 					if (!range.reuse_range) async_tasks.push_back(make_uniq<RemoteReadAsyncTask>(
-					    local.reader->File(), range.read_offset, range.read_size, range.buffer->data(),
-					    ScanReadPhase::Data, item.plan.variable_path, shared_exception,
-					    range.useful_bytes, remote_budget.max_request));
+					    local.reader->SharedFile(),
+					    RemoteReadRange{range.buffer, range.read_offset, range.read_size, range.useful_bytes},
+					    local.decoders[item.required_index]->memory_account,
+					    ScanReadPhase::Data, item.plan.variable_path,
+					    shared_exception, remote_budget.max_request));
 				}
 			}
 		}
@@ -3878,7 +3888,8 @@ void ScanReadOmImpl(ClientContext &context, ReadOmGlobalState &state, ReadOmLoca
 		const auto task_control_bytes = async_tasks.size() * sizeof(RemoteReadAsyncTask);
 		const auto lane_count = std::min<std::uint64_t>(inflight_request_limit, async_tasks.size());
 		std::vector<unique_ptr<AsyncTask>> lanes;
-		for (std::uint64_t i = 0; i < lane_count; ++i) lanes.push_back(make_uniq<RemoteReadAsyncLane>());
+		for (std::uint64_t i = 0; i < lane_count; ++i)
+			lanes.push_back(make_uniq<RemoteReadAsyncLane>(shared_exception));
 		for (std::size_t i = 0; i < async_tasks.size(); ++i) {
 			static_cast<RemoteReadAsyncLane &>(*lanes[i % lane_count]).tasks.push_back(std::move(async_tasks[i]));
 		}
@@ -3892,6 +3903,7 @@ void ScanReadOmImpl(ClientContext &context, ReadOmGlobalState &state, ReadOmLoca
 		local.pending_async.inflight_account->Set(
 		    async_tasks.capacity() * sizeof(unique_ptr<AsyncTask>) + sizeof(RemoteAsyncState) +
 		    task_control_bytes + lane_count * sizeof(RemoteReadAsyncLane));
+		shared_exception->SetLanes(lane_count, local.pending_async.inflight_account);
 
 		if (input.results_execution_mode == AsyncResultsExecutionMode::SYNCHRONOUS) {
 			for (auto &task : async_tasks) {
@@ -4022,7 +4034,7 @@ void ScanReadOm(ClientContext &context, TableFunctionInput &input, DataChunk &ou
 #if DUCKOMO_DUCKDB_API_GENERATION >= 2
 		if (local.pending_async.active) {
 			local.pending_async.active = false;
-			if (local.pending_async.inflight_account) local.pending_async.inflight_account->Set(0);
+			local.pending_async.ReleaseInflightIfComplete();
 		}
 #endif
 		const auto first_stop = state.RequestStop();
@@ -4039,7 +4051,7 @@ void ScanReadOm(ClientContext &context, TableFunctionInput &input, DataChunk &ou
 #if DUCKOMO_DUCKDB_API_GENERATION >= 2
 		if (local.pending_async.active) {
 			local.pending_async.active = false;
-			if (local.pending_async.inflight_account) local.pending_async.inflight_account->Set(0);
+			local.pending_async.ReleaseInflightIfComplete();
 		}
 #endif
 		const auto first_stop = state.RequestStop();
@@ -4061,7 +4073,7 @@ void ScanReadOm(ClientContext &context, TableFunctionInput &input, DataChunk &ou
 #if DUCKOMO_DUCKDB_API_GENERATION >= 2
 		if (local.pending_async.active) {
 			local.pending_async.active = false;
-			if (local.pending_async.inflight_account) local.pending_async.inflight_account->Set(0);
+			local.pending_async.ReleaseInflightIfComplete();
 		}
 #endif
 		const auto first_stop = state.RequestStop();

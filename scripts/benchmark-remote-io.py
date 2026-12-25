@@ -48,6 +48,19 @@ def cli_command(cli, args, version):
     return [cli, '-unsigned'] + (['-no-agent'] if version.startswith('v2.') else []) + args
 
 
+def load_extension_sql(path: str) -> str:
+    return f"LOAD '{path.replace(chr(39), chr(39) * 2)}';"
+
+
+def optional_artifact_sha256(path: str, label: str, parser) -> str | None:
+    if not path:
+        return None
+    artifact = Path(path)
+    if not artifact.is_file():
+        parser.error(f'{label} extension not found: {path}')
+    return hashlib.sha256(artifact.read_bytes()).hexdigest()
+
+
 def query_elapsed_ms(profile):
     # DuckDB 1.5 exposes latency at the root; 2.0 groups query fields.
     return (profile['latency'] if 'latency' in profile else profile['query']['total_time']) * 1000
@@ -68,6 +81,7 @@ def main():
     p.add_argument('--runtime', action='append', default=[], metavar='NAME=CLI|EXTENSION')
     p.add_argument('--extension', help='default extension path when --runtime omits one')
     p.add_argument('--httpfs', action='append', default=[], metavar='NAME=HTTPFS')
+    p.add_argument('--spatial', action='append', default=[], metavar='NAME=SPATIAL')
     p.add_argument('--run-env', type=Path)
     p.add_argument('--object', action='append', default=[], metavar='ID=URI')
     p.add_argument('--modes', default='merge-off,merge-on,async-off,async-on')
@@ -90,6 +104,8 @@ def main():
         if not spec['extension']: spec['extension'] = a.extension
         if not spec['extension']: p.error('each runtime needs an extension path or --extension')
     objects = mapping(a.object, 'object')
+    httpfs_map = mapping(a.httpfs, 'httpfs')
+    spatial_map = mapping(a.spatial, 'spatial')
     if not objects:
         uri = env.get('DUCKOMO_O1280_URI') or env.get('DUCKOMO_HTTP_BASE')
         if not uri: p.error('provide --object or DUCKOMO_O1280_URI/DUCKOMO_HTTP_BASE in --run-env')
@@ -109,8 +125,13 @@ def main():
     for runtime, runtime_spec in runtimes.items():
       cli = runtime_spec['cli']; extension = runtime_spec['extension']
       artifact_sha256 = hashlib.sha256(Path(extension).read_bytes()).hexdigest()
+      httpfs = httpfs_map.get(runtime, env.get('DUCKOMO_HTTPFS', ''))
+      spatial = spatial_map.get(runtime, env.get('DUCKOMO_SPATIAL', ''))
+      spatial_sha256 = optional_artifact_sha256(spatial, 'spatial', p)
       if a.resume and any(x['runtime'] == runtime and x.get('extension_sha256') != artifact_sha256 for x in prior['runs']):
           p.error('cannot resume evidence from a different or unidentified extension build')
+      if a.resume and any(x['runtime'] == runtime and x.get('spatial_sha256') != spatial_sha256 for x in prior['runs']):
+          p.error('cannot resume evidence from a different or unidentified spatial extension build')
       for object_id, uri in objects.items():
        for query in queries:
         sql_template = custom.get(query, "SELECT value FROM read_om('{object}')" + (" WHERE value > 6000" if query == 'selected' else '') + " ORDER BY value")
@@ -129,12 +150,11 @@ def main():
            stem = hashlib.sha256(repr(key).encode()).hexdigest()[:16]
            tmp = out.parent / f'.remote-io-{stem}.csv'
            setup = []
-           httpfs_map = mapping(a.httpfs, 'httpfs')
-           httpfs = httpfs_map.get(runtime, env.get('DUCKOMO_HTTPFS',''))
-           if httpfs: setup.append(f"LOAD '{httpfs.replace(chr(39), chr(39)*2)}';")
+           if httpfs: setup.append(load_extension_sql(httpfs))
+           if spatial: setup.append(load_extension_sql(spatial))
            if uri.startswith('s3://') and env.get('DUCKOMO_S3_SETUP'):
                setup.append(Path(env['DUCKOMO_S3_SETUP']).read_text())
-           setup += [f"LOAD '{extension.replace(chr(39), chr(39)*2)}';", f"SET threads={max(4, nthreads)};", f"SET duckomo_max_threads={nthreads};", f"SET duckomo_remote_merge={'true' if merge else 'false'};", f"SET duckomo_remote_merge_gap={a.merge_gap};", f"SET duckomo_remote_max_request={a.max_request};", f"SET duckomo_async_io={'true' if async_on else 'false'};"]
+           setup += [load_extension_sql(extension), f"SET threads={max(4, nthreads)};", f"SET duckomo_max_threads={nthreads};", f"SET duckomo_remote_merge={'true' if merge else 'false'};", f"SET duckomo_remote_merge_gap={a.merge_gap};", f"SET duckomo_remote_max_request={a.max_request};", f"SET duckomo_async_io={'true' if async_on else 'false'};"]
            setup.append(f"SET duckomo_async_prefetch_batches={a.prefetch_batches};")
            if a.memory_limit: setup.append(f"SET memory_limit='{a.memory_limit}';")
            sql = sql_template.replace('{object}', uri.replace("'", "''"))
@@ -154,7 +174,7 @@ def main():
            elapsed = query_elapsed_ms(profile)
            result_hash=hashlib.sha256(tmp.read_bytes()).hexdigest(); tmp.unlink()
            remote_metrics=safe_metrics(metrics_file); metrics_file.unlink()
-           rec={'runtime':runtime,'object_id':object_id,'query':query,'mode':mode,'workers':nthreads,'repeat':repeat,'memory_limit':a.memory_limit,'executor_threads':max(4,nthreads),'prefetch_batches':a.prefetch_batches,'query_sha256':query_sha256,'elapsed_ms':elapsed,'process_elapsed_ms':process_elapsed_ms,'peak_rss_bytes':peak_rss_bytes,'extension_sha256':artifact_sha256,'result_sha256':result_hash,'remote_io':remote_metrics.get('remote_io',{})}
+           rec={'runtime':runtime,'object_id':object_id,'query':query,'mode':mode,'workers':nthreads,'repeat':repeat,'memory_limit':a.memory_limit,'executor_threads':max(4,nthreads),'prefetch_batches':a.prefetch_batches,'query_sha256':query_sha256,'elapsed_ms':elapsed,'process_elapsed_ms':process_elapsed_ms,'peak_rss_bytes':peak_rss_bytes,'extension_sha256':artifact_sha256,'spatial_sha256':spatial_sha256,'result_sha256':result_hash,'remote_io':remote_metrics.get('remote_io',{})}
            prior['runs'].append(rec); out.write_text(json.dumps(prior,indent=2)+'\n')
     groups = {}
     for run in prior['runs']:

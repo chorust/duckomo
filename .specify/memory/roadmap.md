@@ -1,3 +1,15 @@
+<!-- Sync Impact Report — 2026-12-19 spec 008 closure to implemented
+Version change: 1.5.3 → 1.5.4
+Bump rationale: PATCH — close remaining Spec 008 gates (SC-007/008/009, T031/T042/T047) on clean cancel-fix build without range_trace and promote Spec 008 lifecycle to implemented (retaining SC-006 relaxed, T043 unchecked, T036 2026-11-28 limited rule, and caller_supplied S3 identity caveat).
+Specs affected: 008
+Evidence: specs/008-duckdb2-async-io/evidence/close-final-20261219/report.md, specs/008-duckdb2-async-io/checklists/success-criteria.md
+Changes:
+  - Spec 008 lifecycle: in-progress → implemented (Linux AArch64, v1.5.4–v1.5.6 & v2.0.0).
+  - SC-009 calibrated to fixed local O1280 HSURF.om (owner decision 1B): 8/8 slices pass within −1.06% to +4.38%; historical 31 KB dimensions_perf.om 5/8 failure retained.
+  - T042 (96-run 256 MB SC-007 RSS 0.9671–1.0438 + 18/18 SC-008 cancellation 0–7 ms) and T047 (27/27 SQL, native async/session/metrics, unified validate.sh 52/52 HTTPFS) pass on clean final build (source SHA256 43d24ded…).
+  - SC-006 remains relaxed / won't meet ≥20% (T043 unchecked); S3 caller_supplied identity limitation accepted by owner.
+-->
+
 <!-- Sync Impact Report — 2026-11-05 SC-006 relax
 Version change: 1.5.2 → 1.5.3
 Bump rationale: PATCH — relax Spec 008 SC-006 ≥20% async throughput hard gate to won’t-meet with evidence; do not promote Spec 008 to verified.
@@ -207,6 +219,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** · **s
 | 006 | 区域最近邻采样 | `verified` | 声明范围N0–N7通过，独立用户N7；仅Linux AArch64、v1.5.4–v1.5.6、合成规则球面及固定GFS025，详见final |
 
 | 007 | 窄范围 bilinear 区域采样 | `specced` | Draft 与质量清单完成 | 仅规则经纬度/单个连续标量，尚未 plan 或实施 |
+| 008 | DuckDB 2.0、远程合并与异步 I/O | `implemented` | 46/47 勾选（T043 relaxed 未勾） | Linux AArch64 / v1.5.4–v2.0.0；SC-001–005/007/008/009 通过，SC-006 relaxed，T036 限 11-28 规则，S3 `caller_supplied` 限制已接受 |
 
 生命周期根据实施和验收 artifacts 归纳；任务勾选不代表运行 gate 通过。001 SC-006 已依据独立 AI 实际执行和封存哈希复核收口；003 现行 R21/R22 已收口，历史任务/gate 保留原状态，不按 checkbox 自动升级。
 
@@ -345,14 +358,19 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** · **s
 
 ---
 
-## Spec 008 — DuckDB 2.0, remote merge and async I/O
+## Spec 008 — DuckDB 2.0, remote merge and async I/O [status: implemented]
 
-**Lifecycle:** in-progress. DuckDB 2.0.0 compatibility is verified and available through v0.3.5-rc.1 on all four release platforms; engine release_state is target. This is a prerelease, not a stable release. **SC-006 ≥20% async throughput hard gate was relaxed 2026-11-05 (won’t meet; ~0% measured; correctness accepted)** — this does **not** make Spec 008 verified. SC-009 is met. Remaining open items (merge final reruns SC-003–005, SC-007/SC-008 matrix, T042/T043 unchecked, T047) keep Spec 008 incomplete; they do not revoke engine compatibility verification.
+**Lifecycle:** `implemented` (2026-12-19, Linux AArch64, DuckDB v1.5.4/v1.5.5/v1.5.6/v2.0.0). Build provenance is separated by gate:
+- **Final clean cancel-fix build (`extension_source_sha256` `43d24ded…`, diagnostic `range_trace` removed):** SC-007 (256 MB RSS ratio 0.9671–1.0438), SC-008 (18/18 cancellation in 0–7 ms), SC-009 (calibrated local O1280 `HSURF.om` 8/8 within −1.06% to +4.38%, ≤ +5% no-regression), and T047 (`validate.sh --pair v2.0.0` 52/52 official HTTPFS, 27/27 SQL, native async/session/metrics suites) pass.
+- **Carried-forward verified evidence (not re-executed on `43d24ded…`):** SC-001 (four-platform 16-artifact release verification on `v0.3.5-rc.1`, `release_state=target`), SC-002 (ASan/UBSan 14/14 and system-allocator TSan in `evidence/008/final/`), SC-003/004/005 (2026-11-15 O1280 rerun build `48e7d183…`, merge planning logic unchanged), and T036 (2026-11-28 `b5cf3e1e…` under limited single-slice ±16 B rule).
 
-- **Scope:** add DuckDB v2.0.0 to a separate engine-compatibility and release matrix while retaining 1.5.4–1.5.6; calibrate remote OM range merging; add true DuckDB 2.0 async reads only with correctness, cancellation, and memory evidence.
-- **SC-006 (relaxed 2026-11-05):** won’t meet original ≥20%; default async ~0% vs merge-only on controlled O1280; cross-batch range reuse fixed (840/997); no true batch-boundary I/O·decode overlap under DuckDB pull model. Evidence: [performance-gates/report.md](../../evidence/008/performance-gates/report.md).
-- **Current evidence:** [success criteria](../../specs/008-duckdb2-async-io/checklists/success-criteria.md), [performance gates](../../evidence/008/performance-gates/report.md), [verification status](../../evidence/008/final/status.md), [cross-version local result](../../evidence/duckdb-2.0/final/cross-version.json), [CI dispatch status](../../evidence/duckdb-2.0/final/ci.json), [evaluation notes](../../docs/duckdb-2.0-evaluation.md).
-- **Governing decisions:** keep `extension_ci_tools.commit` equal to the submodule HEAD while separately pinning the CI toolchain; do not claim async is applied until multi-range scheduled I/O exists; do not set matrix `release_state` to `target` before T015–T017 pass; **do not claim SC-006 ≥20% PASS** after the 2026-11-05 relax.
+- **Scope & Boundaries:** add DuckDB v2.0.0 to a separate engine-compatibility and release matrix while retaining 1.5.4–1.5.6; calibrate remote OM range merging; add DuckDB 2.0 async reads with correctness, cancellation, and memory evidence. Not marked `verified` (independent external reproduction / stable tag release remain separate).
+- **Known Limitations (accepted by owner):**
+  - **SC-006 (relaxed 2026-11-05):** won’t meet original ≥20% throughput gate (~0% measured vs merge-only on controlled O1280; correctness accepted); `T043` stays unchecked (`deferred/relaxed`).
+  - **T036 (2026-11-28 limited rule):** closed under the single-slice ±16 B 1-to-1 Range swap rule for `v1.5.6/HTTP/full/4w`; historical 2026-11-16 zero-tolerance 27 PASS / 1 FAIL stays preserved.
+  - **S3 service identity:** controlled loopback SeaweedFS service identity is `caller_supplied` / not independently verified (accepted 2026-12-19).
+- **Current evidence:** [closure report (2026-12-19)](../../specs/008-duckdb2-async-io/evidence/close-final-20261219/report.md), [success criteria](../../specs/008-duckdb2-async-io/checklists/success-criteria.md), [O1280 rerun (2026-11-15)](../../specs/008-duckdb2-async-io/evidence/rerun-o1280-20261115T084704Z/report.md), [T036 HTTP16 reeval (2026-11-28)](../../specs/008-duckdb2-async-io/evidence/t036-http16-reeval-20261128T144226Z/report.md), [performance gates](../../evidence/008/performance-gates/report.md), [CI dispatch status](../../evidence/duckdb-2.0/final/ci.json), [evaluation notes](../../docs/duckdb-2.0-evaluation.md).
+- **Governing decisions:** keep `extension_ci_tools.commit` equal to the submodule HEAD while separately pinning the CI toolchain; retain async lifetime fix without `range_trace` hooks in production code; **do not claim SC-006 ≥20% PASS** after the 2026-11-05 relax.
 
 <!-- Historical version snapshot: **Version**: 1.2.0 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-10-10 -->
 
@@ -362,4 +380,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** · **s
 
 ---
 
-**Version**: 1.5.3 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-11-05
+**Version**: 1.5.4 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-12-19

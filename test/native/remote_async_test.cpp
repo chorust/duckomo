@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstring>
 #include <fstream>
 #include <functional>
@@ -62,6 +63,8 @@ struct AsyncState {
 	std::atomic<uint64_t> total_reads{0};
 	std::atomic<uint64_t> total_bytes_read{0};
 	std::atomic<int> delay_ms{0};
+	std::mutex cv_mutex;
+	std::condition_variable cv;
 };
 
 struct AsyncHandle final : FileHandle {
@@ -146,14 +149,17 @@ public:
 		Require(offset <= bytes_.size() && count >= 0 && static_cast<uint64_t>(count) <= bytes_.size() - offset,
 		        "async fixture read is bounded");
 
-		const auto delay = state_.delay_ms.load();
-		if (delay > 0) {
-			std::this_thread::sleep_for(std::chrono::milliseconds(delay));
-		}
-
 		const auto current_active = ++state_.active_concurrent_reads;
 		auto current_max = state_.max_concurrent_reads.load();
 		while (current_active > current_max && !state_.max_concurrent_reads.compare_exchange_weak(current_max, current_active)) {
+		}
+		if (current_active > 1) {
+			state_.cv.notify_all();
+		}
+
+		const auto delay = state_.delay_ms.load();
+		if (delay > 0) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(delay));
 		}
 
 		// Small delay during read to allow task overlap detection
@@ -350,7 +356,8 @@ void TestAsyncCancellationAndRecovery(Connection &conn, AsyncTestFileSystem &fs,
 	    ", dimensions := map(['humidity','pressure','temperature'], "
 	    "[['row','column'],['row','column'],['row','column']]))";
 
-	Require(!conn.Query("SET duckomo_async_io = true")->HasError(), "enable async succeeds");
+	Require(!conn.Query("SET threads=4; SET duckomo_max_threads=4; SET duckomo_async_max_inflight=8; SET duckomo_remote_merge_gap=0; SET duckomo_remote_max_request=512; SET duckomo_async_io=true")->HasError(),
+	        "configure four-worker asynchronous cancellation");
 	fs.Reset();
 	// Inject significant delay per read to allow interrupt
 	state.delay_ms = 50;
@@ -384,7 +391,56 @@ void TestAsyncCancellationAndRecovery(Connection &conn, AsyncTestFileSystem &fs,
 	Require(recovery_result && !recovery_result->HasError() && recovery_result->RowCount() == 1,
 	        "same-connection query succeeds after cancellation");
 
-	std::cout << "  [PASS] Same-connection query succeeds after cancellation recovery" << std::endl;
+	// Repeated cancellation with four scan workers exercises task-owned range
+	// buffers while the table-scan local state is being torn down.
+	for (int repeat = 0; repeat < 10; ++repeat) {
+		fs.Reset();
+		state.delay_ms = 100;
+		std::atomic<bool> async_reads_observed{false};
+		std::atomic<bool> query_finished{false};
+		std::chrono::steady_clock::time_point interrupt_time;
+		std::thread repeated_interrupter([&]() {
+			std::unique_lock<std::mutex> lock(state.cv_mutex);
+			state.cv.wait(lock, [&]() {
+				return state.active_concurrent_reads.load() > 1 || query_finished.load();
+			});
+			if (state.active_concurrent_reads.load() > 1) {
+				async_reads_observed = true;
+				interrupt_time = std::chrono::steady_clock::now();
+				conn.Interrupt();
+			}
+		});
+		auto repeated = conn.Query(query);
+		const auto terminal_time = std::chrono::steady_clock::now();
+		{
+			std::lock_guard<std::mutex> lock(state.cv_mutex);
+			query_finished = true;
+		}
+		state.cv.notify_all();
+		repeated_interrupter.join();
+		Require(async_reads_observed.load(), "overlapping reads are actively in flight at interrupt time");
+		Require(repeated->HasError(), "repeated four-worker cancellation returns an interrupt error");
+		const auto cancel_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+		    terminal_time - interrupt_time).count();
+		Require(cancel_ms < 1000,
+		        "four-worker cancellation finishes within 1 second (elapsed=" + std::to_string(cancel_ms) + "ms)");
+		Require(state.active_concurrent_reads.load() == 0, "four-worker cancellation drains all reads");
+		auto repeated_metrics = duckdb::duckomo_test::Rows(
+		    conn.Query("SELECT metrics FROM duckomo_last_scan_metrics()"));
+		Require(repeated_metrics && repeated_metrics->RowCount() == 1,
+		        "four-worker cancellation publishes terminal metrics");
+		const auto repeated_json = repeated_metrics->GetValue(0, 0).ToString();
+		Require(repeated_json.find("\"status\":\"cancelled\"") != std::string::npos,
+		        "four-worker cancellation terminal status is cancelled");
+		Require(repeated_json.find("\"query_owned_released_at_terminal\":true") != std::string::npos,
+		        "four-worker cancellation releases query-owned memory ledger: " + repeated_json);
+		Require(ExtractRemoteIoBool(repeated_json, "async_applied"),
+		        "four-worker cancellation exercises the async path");
+	}
+	state.delay_ms = 0;
+	Require(!conn.Query("RESET threads; RESET duckomo_max_threads; RESET duckomo_async_max_inflight; RESET duckomo_remote_merge_gap; RESET duckomo_remote_max_request")->HasError(),
+	        "reset four-worker cancellation settings");
+	std::cout << "  [PASS] Same-connection recovery and 10 four-worker cancellation repeats" << std::endl;
 }
 
 void TestSingleVariablePrefetch(Connection &conn, AsyncTestFileSystem &fs, AsyncState &state) {

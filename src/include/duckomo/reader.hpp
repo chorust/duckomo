@@ -131,6 +131,7 @@ public:
                      ScanDecodePurpose purpose = ScanDecodePurpose::Value) const;
 
 	const ReadAtFile &File() const noexcept;
+	std::shared_ptr<const ReadAtFile> SharedFile() const noexcept;
 
 private:
 	void DecodeSelectionImpl(OmDecoderState &state, const std::string &variable_path,
@@ -145,7 +146,7 @@ private:
 	std::shared_ptr<const OwnedMetadataBuffer> ReadAndValidateMetadata(std::uint64_t offset,
 	                                                                   std::uint64_t size) const;
 
-	std::unique_ptr<ReadAtFile> file_;
+	std::shared_ptr<ReadAtFile> file_;
 	std::uint64_t trailer_offset_ = 0;
 	std::uint64_t root_offset_ = 0;
 	std::uint64_t root_size_ = 0;

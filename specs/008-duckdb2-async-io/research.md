@@ -32,7 +32,7 @@
   本地文件始终使用 512/65536。
 - **Rationale**: 不新增合并层，复用官方规划器的正确性；改动面小；1.5.x 与 2.0 同时受益。
 - **Alternatives**: 在 `ReadAtFile` 之上另建读计划合并器（可精确区分有用/间隙字节，但需提前枚举范围，而 data 范围要在 index 解压后才知道，复杂度高，暂不采用）。
-- **默认值校准**：实现第一步先用现有分阶段指标拆分 11,592 次请求中 index/data 各占多少，再对 gap ∈ {512, 4K, 16K, 64K, 256K}、max ∈ {64K, 1M, 4M, 16M} 在 O1280 全扫与局部选择上扫参，取满足 SC-003/SC-004 的最小 gap。若 index 请求占主导，另需评估 index 读的合并（同一参数控制 `next_index_read`）。
+- **默认值校准**：2026-10-23 原计划先拆分历史对象的约 11,592 次请求，再扫 gap/max；该数字保留为历史背景。按 2026-11-15 决定，现行校准改在当前公开 O1280（2,482,560 bytes，SHA256 `2e8279f8bd12052ba5be5a0bcba2293dc4316097e434d6691f9e6711249e1fd3`，完整身份见 [spec.md](spec.md#固定输入与基线2026-11-15-修订)）上，用当前工作树含 cancel-fix 的新构建重新测 merge-off 请求/服务端字节基线并拆分 index/data，再对全扫与局部空间选择扫参，取满足 SC-003/SC-004 的最小 gap/max；S3 单 worker 耗时基线也须重测。11-13 的 gap=4096/max_request=16384 仅为旧构建诊断候选，不追认为门禁通过或现行默认值；待执行范围见 [重跑计划](evidence/retarget-o1280-20261115T0834Z/report.md)。若 index 请求占主导，另需评估 index 读的合并（同一参数控制 `next_index_read`）。
 - **读放大可观测（FR-011）**：解码器内合并后，逻辑与物理字节一起增大，因此必须另计"有用字节"。data 读的有用字节 = 本 batch 选择所需 chunk 的 [起点, 终点) 长度之和。chunk 边界来自已解压 LUT：解码器正是用相邻 chunk 的绝对偏移决定数据范围（`om_decoder.c:640`），且 index 缓冲在 reader 持有的 `OmDecoderState` 中（`om_reader.hpp:239-247`），故 reader 层可得。index/metadata/coordinate 读的有用字节等于其请求长度。该指标对远程扫描为必填，不设 NULL 退路。
 
 ## R4. 2.0 表函数异步接口
@@ -65,6 +65,23 @@
 
 - **Decision**: 把一次性的 `build/duckdb-2-evaluation/real-benchmark.py` 提升为仓库脚本 `scripts/benchmark-remote-io.py`：参数化端点、对象清单、版本运行时、模式（merge on/off、async on/off）与查询集合（全扫、局部选择、坐标-only、polygon、nearest），断点续跑，输出中位数、请求数、发送字节、有用字节、峰值 RSS、在途峰值。受控 loopback 服务沿用 `scripts/setup-remote-fixtures.py`；真实云端点使用公开 Open-Meteo 对象（`s3://openmeteo/...`，见 `test/data/grids/sample-manifest.json`），只读、匿名访问。
 - **Rationale**: 满足 FR-017/FR-018，且基准可在 CI 外复现。
+
+## R8. T036 并发同步路径判据（2026-11-16）
+
+**历史研究快照**：以下记录 11-16 选定分层时的依据与缺口，后续已有四个等价层 PASS 和精确层 27 PASS / 1 FAIL；不将本节旧的待补证据当作当前待办。2026-11-28 唯一限定修订及证据边界见 R9。
+
+- **Decision**: 按 [spec.md 的 T036 契约](spec.md#t036-同步路径验收契约2026-11-16-修订) 固定分层：1-worker 及原精确切片保留中位数零容差；原四个 4-worker full 切片保留覆盖，在三轮同版本同配置、同源码/产物的 T031 参考上，以完整 opt-in trace 证明双向同 task/window、同 decoder chunk/index range 的 worker-local cache-hit 等价。物理相同项按次数精确抵消，剩余每个读须消耗一个对侧同逻辑键 hit，计量差按请求次数和字节精确守恒；结果、async-off、206 与 body 对齐为共同硬条件。只接受已观测的单 decoder range、未 merge、4096-byte read-ahead；不以 planned cache 或任意读放大豁免残差。trace 默认仍关闭。
+- **Rationale**: [逐 Range 证据](evidence/t036-trace-20261115T131220Z/report.md) 记录 18 次扫描、17,939 条 client/service Range 多重集精确对齐，全部结果哈希一致。12 组逐轮对照只有一组 Range 多重集完全相同，且是跨版本参考；双向 16/17 个独有 Range 全有对侧同 task/window 的 cache-hit 候选，未见 merge。两个同版本切片中位数差仍为 0/+16（v1.5.6 S3）、0/+27（v2.0.0 HTTP），旧 +1/+4,101、+1/+4,117、+0/+16 未固定复现；证据支持 worker 调度下本地缓存与 read-ahead 边界波动。1-worker trace 开关对照结果、840 个应用请求及服务端 Range 多重集一致，但此观测对照不替代完整 T036 验收。
+- **Alternatives**: 只验 1-worker 会移除实际发生波动的配置；单纯放宽请求/字节容差没有稳定差值可提供界限；全量保持 4-worker 中位数零容差不能区分已观测的 cache-hit 等价。选定规则逐读解释残差并保持硬条件，不采用数值容差。
+- **Evidence limits**: v1.5.4/v1.5.5 的 trace 对照实际是 v1.5.6 S3（`same_runtime_reference=false`）；唯一精确组也不能作同版本证明。旧 rerun 的这两个版本其余精确切片同样使用跨版本参考。现有分析只给候选见证，未检验新契约的完整 L 键、单次消耗和逐 phase 守恒；重复 tuple 不具备服务端 request ID→worker 唯一映射，规则仅依赖多重集与 client scope。旧零容差失败保留；后续可复用范围、参考补跑和构建身份边界见 [修订报告与重评计划](evidence/t036-contract-20261116T0308Z/report.md)。本次未执行重评、未构建/重跑、未勾选。
+
+## R9. T036 HTTP16 单切片字节中位数规则（2026-11-28）
+
+- **Decision**: 仅 v1.5.6 / HTTP / full / 4-worker 精确层切片，服务端成功 Range GET 数与应用 requests 的三轮中位数差仍为 0；双方三轮全部满足 spec 第 1 条共同硬条件后，应用 physical bytes 与服务端成功 GET body bytes 的三轮中位数分别允许 |差| ≤16 bytes。非零字节差在全部字节中位数轮交叉比较中，按完整 Range 起止 tuple 与重复次数抵消后每侧须恰余一个请求，以一对一替换解释，次数净差 0、body 长度净差等于字节中位数差。该切片不移入等价层、不强制新增 client range trace；其余 27 个精确层切片仍零容差，四个等价层切片算法不变。固定规则见 [spec 第 2 条](spec.md#t036-同步路径验收契约2026-11-16-修订)。
+- **Rationale**: 用户只授权本切片字节容差。[既有 exact 报告](evidence/t036-exact-20261128T122510Z/report.md) 记录请求中位数差 0、字节差 −16；[既有离线诊断](evidence/t036-http16-diag-20261128T130531Z/report.md) 记录全部四种字节中位数轮交叉比较均为 T036 独有 `bytes=2287595-2291704`（4,110 B）对 T031 独有 `bytes=2287348-2291473`（4,126 B），其余 996 个 Range 一致。此次仅引用事实，足够安排后续离线应用规则，不必先重采或开启 trace。
+- **Alternatives considered**: 将此切片改入等价层、放宽请求数、将字节容差扩散到其余切片均超出授权，未采用；本次没有增加产品修复、默认参数调整或 client trace 先决条件。
+- **Evidence limits**: 多重集字节算术不证明 worker/task 规划机制的代码级根因；失败/未完成请求、非 206、body 长度不符及应用/服务端计数不一致仍不能被容差豁免。`b5cf3e1e…` 上 2026-11-16 契约的精确层 **27 PASS / 1 FAIL（0/−16）** 继续保留，未在本会话重评或改判；四个等价层 PASS 和其余 27 个精确层 PASS 均不重判。旧“28 exact PASS”仅适用旧参考关系；历史四项零容差 OPEN 保留；`48e7d183…` 不与当前/trace 身份拼接。
+- **Next phase**: [新报告与不执行的重评计划](evidence/t036-http16-relax-20261128T133412Z/report.md) 固定为身份/输入 → 六轮硬条件 → 仅本切片中位数及 Range 对照 → 独立新报告 → 材料审阅。即使新规则下通过也不自动勾选 T036，不自动宣称 008 完成；T031/T036/T042/T043/T047 未勾选，SC-009 的 5/8 ±5% 失败及 SC-008 历史行/follow-up PASS 分段保持。
 
 ## Addendum — SC-006 relax (2026-11-05)
 

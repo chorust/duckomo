@@ -1,8 +1,13 @@
 #pragma once
 
+#include <algorithm>
+#include <cstdint>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 #include "duckomo/compat/duckdb_api.hpp"
 #include "duckomo/read_at_file.hpp"
 
@@ -20,66 +25,122 @@ struct RemoteAsyncState final {
 	std::exception_ptr exception;
 	std::uint64_t active = 0;
 	std::uint64_t budget_bytes = 0;
+	std::uint64_t pending_lanes = 0;
+	std::shared_ptr<ScanMemoryAccount> inflight_account;
+
+	void SetLanes(std::uint64_t count, std::shared_ptr<ScanMemoryAccount> account) {
+		std::lock_guard<std::mutex> lock(mutex);
+		pending_lanes = count;
+		inflight_account = std::move(account);
+	}
+
+	void CompleteLane() noexcept {
+		std::shared_ptr<ScanMemoryAccount> account;
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			if (pending_lanes == 0) return;
+			if (--pending_lanes == 0) account = std::move(inflight_account);
+		}
+		ZeroAccount(std::move(account));
+	}
+
+	void ReleaseInflightIfComplete() noexcept {
+		std::shared_ptr<ScanMemoryAccount> account;
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			if (pending_lanes == 0) account = std::move(inflight_account);
+		}
+		ZeroAccount(std::move(account));
+	}
+
+private:
+	static void ZeroAccount(std::shared_ptr<ScanMemoryAccount> account) noexcept {
+		if (!account) return;
+		try { account->Set(0); } catch (...) {}
+	}
+};
+
+struct RemoteReadRange final {
+	std::shared_ptr<std::vector<std::uint8_t>> buffer;
+	std::uint64_t offset = 0;
+	std::uint64_t size = 0;
+	std::uint64_t useful_bytes = 0;
 };
 
 // A lane executes its requests serially. Scheduling at most N lanes bounds
 // concurrency without blocking an executor task on another executor task.
 class RemoteReadAsyncLane final : public AsyncTask {
 public:
+	explicit RemoteReadAsyncLane(std::shared_ptr<RemoteAsyncState> shared_state)
+	    : shared_state_(std::move(shared_state)) {}
+	~RemoteReadAsyncLane() override { ReleaseAndComplete(); }
+
 	std::vector<unique_ptr<AsyncTask>> tasks;
 	void Execute() override {
 		for (auto &task : tasks) task->Execute();
+		ReleaseAndComplete();
 	}
+
+private:
+	void ReleaseAndComplete() noexcept {
+		tasks.clear();
+		tasks.shrink_to_fit();
+		if (completed_) return;
+		completed_ = true;
+		if (shared_state_) shared_state_->CompleteLane();
+	}
+
+	std::shared_ptr<RemoteAsyncState> shared_state_;
+	bool completed_ = false;
 };
 
 class RemoteReadAsyncTask final : public AsyncTask {
 public:
-	RemoteReadAsyncTask(const ReadAtFile &file, std::uint64_t offset, std::uint64_t size,
-	                    void *destination, ScanReadPhase phase, std::string variable_path,
-	                    std::shared_ptr<RemoteAsyncState> shared_exception,
-	                    std::uint64_t useful_bytes, std::uint64_t max_request)
-	    : file_(file), offset_(offset), size_(size), destination_(destination),
+	RemoteReadAsyncTask(std::shared_ptr<const ReadAtFile> file,
+	                    RemoteReadRange range,
+	                    std::shared_ptr<ScanMemoryAccount> decoder_account,
+	                    ScanReadPhase phase, std::string variable_path,
+	                    std::shared_ptr<RemoteAsyncState> async_state,
+	                    std::uint64_t max_request)
+	    : file_(std::move(file)), range_(std::move(range)), decoder_account_(std::move(decoder_account)),
 	      phase_(phase), variable_path_(std::move(variable_path)),
-	      shared_exception_(std::move(shared_exception)), useful_bytes_(useful_bytes), max_request_(max_request) {
+	      async_state_(std::move(async_state)), max_request_(max_request) {
 	}
 
 	void Execute() override {
 		{
-			std::lock_guard<std::mutex> lock(shared_exception_->mutex);
-			if (shared_exception_->exception) return;
-			++shared_exception_->active;
-			if (file_.Metrics()) file_.Metrics()->RecordRemoteInflight(
-			    shared_exception_->active, shared_exception_->budget_bytes);
+			std::lock_guard<std::mutex> lock(async_state_->mutex);
+			if (async_state_->exception) return;
+			++async_state_->active;
+			if (file_->Metrics()) file_->Metrics()->RecordRemoteInflight(
+			    async_state_->active, async_state_->budget_bytes);
 		}
 		try {
-			for (std::uint64_t done = 0; done < size_;) {
-				const auto bytes = std::min(max_request_, size_ - done);
-				file_.ReadRange(offset_ + done, bytes, static_cast<std::uint8_t *>(destination_) + done,
-				                phase_, variable_path_);
+			for (std::uint64_t done = 0; done < range_.size;) {
+				const auto bytes = std::min(max_request_, range_.size - done);
+				file_->ReadRange(range_.offset + done, bytes, range_.buffer->data() + done, phase_, variable_path_);
 				done += bytes;
 			}
-			if (file_.Metrics()) file_.Metrics()->RecordRemoteUsefulBytes(useful_bytes_);
+			if (file_->Metrics()) file_->Metrics()->RecordRemoteUsefulBytes(range_.useful_bytes);
 		} catch (...) {
-			std::lock_guard<std::mutex> lock(shared_exception_->mutex);
-			if (!shared_exception_->exception) shared_exception_->exception = std::current_exception();
+			std::lock_guard<std::mutex> lock(async_state_->mutex);
+			if (!async_state_->exception) async_state_->exception = std::current_exception();
 		}
-		std::lock_guard<std::mutex> lock(shared_exception_->mutex);
-		--shared_exception_->active;
+		std::lock_guard<std::mutex> lock(async_state_->mutex);
+		--async_state_->active;
 	}
 
 	std::uint64_t GetIOSize() const noexcept {
-		return size_;
+		return range_.size;
 	}
 
 private:
-	const ReadAtFile &file_;
-	std::uint64_t offset_;
-	std::uint64_t size_;
-	void *destination_;
+	std::shared_ptr<const ReadAtFile> file_;
+	RemoteReadRange range_;
+	[[maybe_unused]] std::shared_ptr<ScanMemoryAccount> decoder_account_;
 	ScanReadPhase phase_;
 	std::string variable_path_;
-	std::shared_ptr<RemoteAsyncState> shared_exception_;
-	std::uint64_t useful_bytes_;
+	std::shared_ptr<RemoteAsyncState> async_state_;
 	std::uint64_t max_request_;
 };
 #endif

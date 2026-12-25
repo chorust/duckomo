@@ -803,6 +803,10 @@ const ReadAtFile &OmV3Reader::File() const noexcept {
 	return *file_;
 }
 
+std::shared_ptr<const ReadAtFile> OmV3Reader::SharedFile() const noexcept {
+	return file_;
+}
+
 void OmV3Reader::ValidateBodyRange(std::uint64_t offset, std::uint64_t size, const char *phase) const {
 	if (size == 0 || offset < om_header_write_size() || offset > trailer_offset_ || size > trailer_offset_ - offset) {
 		std::ostringstream message;

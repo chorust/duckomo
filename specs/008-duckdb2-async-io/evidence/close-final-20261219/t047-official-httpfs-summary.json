@@ -1,0 +1,852 @@
+{
+  "schema_version": 1,
+  "source_artifact": "build/official-validation-v2.0.0/summary.json (sanitized 2026-12-19 T047 run)",
+  "contract": "official-httpfs-20261008",
+  "status": "pass",
+  "cases": 52,
+  "identities": {
+    "duckdb": {
+      "path": "build/official-matrix/v2.0.0/official/duckdb",
+      "sha256": "f4c681bcf41a5c43dcf9a354703fe5bded9e2265282d1915d6d99637cd1e1f29"
+    },
+    "httpfs": {
+      "path": "build/official-matrix/v2.0.0/official/httpfs.duckdb_extension",
+      "sha256": "53f7aea1a0448ea62ef9b63f95da37c5766070084f14f14110e275e76382e7b2"
+    },
+    "extension": {
+      "path": "build/official-matrix/v2.0.0/builds/808d2c7b8d308ee723b3484e49647501303069bceacaa7845dab7b8c17fc97eb/release/extension/duckomo/duckomo.duckdb_extension",
+      "sha256": "70b3e21c549a4a4cb4c9780568b55f57b2fc6e7504a58f1277fca709cc268c8f"
+    },
+    "fixtures": {
+      "raw.om": {
+        "path": "test/data/raw.om",
+        "sha256": "6a34044749250c0de21d65d40d4f6c270c3ae31d16ac623626bc6b2f7a01ced3"
+      },
+      "dimensions_perf.om": {
+        "path": "test/data/dimensions_perf.om",
+        "sha256": "47a803a4769ab5a8c6622f9be5cc05b53b96152443917b7603d78dab94e1ec13"
+      }
+    },
+    "reported_version": "v2.0.0 (Cyanoptera) d54cbbe3df"
+  },
+  "records": [
+    {
+      "name": "same-content-local",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.0025100040365941823,
+      "peak_process_rss_bytes": 59744256,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "same-content-http",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.009967063029762357,
+      "peak_process_rss_bytes": 60723200,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "same-content-https",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.021863217989448458,
+      "peak_process_rss_bytes": 62148608,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "same-content-s3",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.019675820018164814,
+      "peak_process_rss_bytes": 61603840,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "parallel-local-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.018274161033332348,
+      "peak_process_rss_bytes": 68399104,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "parallel-local-2",
+      "status": "pass",
+      "workers": 2,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.015805369010195136,
+      "peak_process_rss_bytes": 67026944,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "parallel-local-4",
+      "status": "pass",
+      "workers": 4,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.023857868975028396,
+      "peak_process_rss_bytes": 68378624,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "cold-selected-local",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.002348884998355061,
+      "peak_process_rss_bytes": 60588032,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "local-selected-reference-local",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.0022916749585419893,
+      "peak_process_rss_bytes": 60805120,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "repeated-local-0",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.002373635012190789,
+      "peak_process_rss_bytes": 60932096,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "repeated-local-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.0017812489531934261,
+      "peak_process_rss_bytes": 61214720,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "limit-local",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 1,
+      "result_sha256": "139b26db94120348eda6b0169a13b1e74b724098af578e045694122c81653b19",
+      "elapsed_seconds": 0.002184119017329067,
+      "peak_process_rss_bytes": 61874176,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "parallel-http-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.030251324002165347,
+      "peak_process_rss_bytes": 67784704,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37202,
+        "requests": 19,
+        "responses": 19,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "parallel-http-2",
+      "status": "pass",
+      "workers": 2,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.026948554965201765,
+      "peak_process_rss_bytes": 70402048,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37382,
+        "requests": 23,
+        "responses": 23,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "parallel-http-4",
+      "status": "pass",
+      "workers": 4,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.03461914695799351,
+      "peak_process_rss_bytes": 69922816,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37382,
+        "requests": 23,
+        "responses": 23,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "cold-selected-http",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.009993193030823022,
+      "peak_process_rss_bytes": 61624320,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "local-selected-reference-http",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.0024259500205516815,
+      "peak_process_rss_bytes": 60571648,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "repeated-http-0",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.01009964500553906,
+      "peak_process_rss_bytes": 62648320,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "repeated-http-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.010226080019492656,
+      "peak_process_rss_bytes": 63184896,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "limit-http",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 1,
+      "result_sha256": "139b26db94120348eda6b0169a13b1e74b724098af578e045694122c81653b19",
+      "elapsed_seconds": 0.011064118996728212,
+      "peak_process_rss_bytes": 64086016,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "parallel-https-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.04138617095304653,
+      "peak_process_rss_bytes": 70905856,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37202,
+        "requests": 19,
+        "responses": 19,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "parallel-https-2",
+      "status": "pass",
+      "workers": 2,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.04067448602290824,
+      "peak_process_rss_bytes": 70008832,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37382,
+        "requests": 23,
+        "responses": 23,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "parallel-https-4",
+      "status": "pass",
+      "workers": 4,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.03629912802716717,
+      "peak_process_rss_bytes": 70025216,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37382,
+        "requests": 23,
+        "responses": 23,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "cold-selected-https",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.019951636961195618,
+      "peak_process_rss_bytes": 64217088,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "local-selected-reference-https",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.002703152014873922,
+      "peak_process_rss_bytes": 60784640,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "repeated-https-0",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.018217612989246845,
+      "peak_process_rss_bytes": 63447040,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "repeated-https-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.020100004971027374,
+      "peak_process_rss_bytes": 64286720,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "limit-https",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 1,
+      "result_sha256": "139b26db94120348eda6b0169a13b1e74b724098af578e045694122c81653b19",
+      "elapsed_seconds": 0.019313928030896932,
+      "peak_process_rss_bytes": 65052672,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "parallel-s3-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.05973006796557456,
+      "peak_process_rss_bytes": 70193152,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37202,
+        "requests": 19,
+        "responses": 19,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "parallel-s3-2",
+      "status": "pass",
+      "workers": 2,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.038274963037110865,
+      "peak_process_rss_bytes": 68972544,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37382,
+        "requests": 23,
+        "responses": 23,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "parallel-s3-4",
+      "status": "pass",
+      "workers": 4,
+      "expected_error": false,
+      "result_rows": 131072,
+      "result_sha256": "2beff9344981cdd25ab1c50dbc701494d142610591eaf18ea2315deb46318696",
+      "elapsed_seconds": 0.040608651004731655,
+      "peak_process_rss_bytes": 70422528,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 37382,
+        "requests": 23,
+        "responses": 23,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "cold-selected-s3",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.02079080103430897,
+      "peak_process_rss_bytes": 62832640,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "local-selected-reference-s3",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.0031092219869606197,
+      "peak_process_rss_bytes": 61165568,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "repeated-s3-0",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.020124104979913682,
+      "peak_process_rss_bytes": 62840832,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "repeated-s3-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 4,
+      "result_sha256": "2a7534deb0f710a5347f06a0617b618420a028e9bdd852de63276ea96c2cd3ec",
+      "elapsed_seconds": 0.02053076500305906,
+      "peak_process_rss_bytes": 63029248,
+      "audit": {
+        "scope": "service sent bytes, not client received bytes",
+        "available": true,
+        "sent_body_bytes": 5058,
+        "requests": 12,
+        "responses": 12,
+        "incomplete_requests": 0,
+        "failed_requests": 0
+      }
+    },
+    {
+      "name": "limit-s3",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 1,
+      "result_sha256": "139b26db94120348eda6b0169a13b1e74b724098af578e045694122c81653b19",
+      "elapsed_seconds": 0.019812521000858396,
+      "peak_process_rss_bytes": 63754240,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "fault-403",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": true,
+      "result_rows": 0,
+      "result_sha256": null,
+      "elapsed_seconds": 0.003169214993249625,
+      "peak_process_rss_bytes": 62750720,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "recovery-403",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.007980993017554283,
+      "peak_process_rss_bytes": 61046784,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "fault-404",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": true,
+      "result_rows": 0,
+      "result_sha256": null,
+      "elapsed_seconds": 0.00236981303896755,
+      "peak_process_rss_bytes": 61968384,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "recovery-404",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.011513561999890953,
+      "peak_process_rss_bytes": 61386752,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "fault-short",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": true,
+      "result_rows": 0,
+      "result_sha256": null,
+      "elapsed_seconds": 0.49628979800036177,
+      "peak_process_rss_bytes": 69787648,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "recovery-short",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.010821110976394266,
+      "peak_process_rss_bytes": 61460480,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "fault-ignore-range",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": true,
+      "result_rows": 0,
+      "result_sha256": null,
+      "elapsed_seconds": 0.003630335966590792,
+      "peak_process_rss_bytes": 62312448,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "recovery-ignore-range",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.010070054966490716,
+      "peak_process_rss_bytes": 60469248,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "fault-change-version",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": true,
+      "result_rows": 0,
+      "result_sha256": null,
+      "elapsed_seconds": 0.003355741035193205,
+      "peak_process_rss_bytes": 62337024,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "recovery-change-version",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.00927732203854248,
+      "peak_process_rss_bytes": 60936192,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "concurrent-0",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.01322986400919035,
+      "peak_process_rss_bytes": 60153856,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "concurrent-1",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 6,
+      "result_sha256": "26f6cefc7029d002e4ffe94b09d725578ac827ba3f8c4b9dfccd413bca132f5f",
+      "elapsed_seconds": 0.014034306979738176,
+      "peak_process_rss_bytes": 60665856,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "real-local",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 1038240,
+      "result_sha256": "4c958941a967a8f2f43df45df2335c5f7138c022a9c4147ae1a3a4dd4b6b6c94",
+      "elapsed_seconds": 0.9814094649627805,
+      "peak_process_rss_bytes": 411148288,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "real-http",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 1038240,
+      "result_sha256": "4c958941a967a8f2f43df45df2335c5f7138c022a9c4147ae1a3a4dd4b6b6c94",
+      "elapsed_seconds": 12.791699089983013,
+      "peak_process_rss_bytes": 402903040,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "real-https",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 1038240,
+      "result_sha256": "4c958941a967a8f2f43df45df2335c5f7138c022a9c4147ae1a3a4dd4b6b6c94",
+      "elapsed_seconds": 24.278769682976417,
+      "peak_process_rss_bytes": 409001984,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    },
+    {
+      "name": "real-s3",
+      "status": "pass",
+      "workers": 1,
+      "expected_error": false,
+      "result_rows": 1038240,
+      "result_sha256": "4c958941a967a8f2f43df45df2335c5f7138c022a9c4147ae1a3a4dd4b6b6c94",
+      "elapsed_seconds": 17.526339575008024,
+      "peak_process_rss_bytes": 412856320,
+      "audit": {
+        "scope": "service sent bytes",
+        "available": false
+      }
+    }
+  ]
+}
